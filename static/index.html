@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep Disk Cleaner - 深度磁盘清理</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon" href="data:,">
+    <script src="/static/js/chart.umd.min.js"></script>
+</head>
+<body>
+    <!-- Sidebar -->
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <span class="logo-icon">🧹</span>
+                <div class="logo-text">
+                    <h1>Deep Cleaner</h1>
+                    <span class="logo-subtitle">深度磁盘清理</span>
+                </div>
+            </div>
+        </div>
+        <ul class="nav-list">
+            <li>
+                <a href="#" class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-text">仪表盘</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-page="scan">
+                    <span class="nav-icon">🔍</span>
+                    <span class="nav-text">磁盘扫描</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-page="results">
+                    <span class="nav-icon">📋</span>
+                    <span class="nav-text">扫描结果</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-page="large-files">
+                    <span class="nav-icon">📦</span>
+                    <span class="nav-text">大文件分析</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-page="duplicates">
+                    <span class="nav-icon">🔗</span>
+                    <span class="nav-text">重复文件</span>
+                </a>
+            </li>
+            <li>
+                <a href="#" class="nav-item" data-page="visualization">
+                    <span class="nav-icon">🗺️</span>
+                    <span class="nav-text">磁盘可视化</span>
+                </a>
+            </li>
+        </ul>
+        <div class="sidebar-footer">
+            <div class="server-status">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">已连接</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content" id="mainContent">
+
+        <!-- Dashboard Page -->
+        <section class="page active" id="page-dashboard">
+            <div class="page-header">
+                <h2>仪表盘</h2>
+                <p class="page-desc">系统概览与磁盘使用情况</p>
+            </div>
+
+            <!-- System Info Cards -->
+            <div class="stat-grid" id="systemStats">
+                <div class="stat-card"><div class="stat-loader"></div></div>
+                <div class="stat-card"><div class="stat-loader"></div></div>
+                <div class="stat-card"><div class="stat-loader"></div></div>
+                <div class="stat-card"><div class="stat-loader"></div></div>
+            </div>
+
+            <!-- Disk Overview -->
+            <div class="card">
+                <div class="card-header">
+                    <h3>磁盘驱动器</h3>
+                    <button class="btn btn-sm btn-outline" onclick="loadDiskInfo()">
+                        🔄 刷新
+                    </button>
+                </div>
+                <div class="card-body" id="diskList">
+                    <div class="stat-loader"></div>
+                </div>
+            </div>
+
+            <!-- Cleanable Space Estimate -->
+            <div class="card">
+                <div class="card-header">
+                    <h3>可清理空间估算</h3>
+                    <button class="btn btn-sm btn-outline" onclick="loadCleanableEstimates()">
+                        🔄 刷新
+                    </button>
+                </div>
+                <div class="card-body" id="cleanableEstimates">
+                    <div class="stat-loader"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Scan Page -->
+        <section class="page" id="page-scan">
+            <div class="page-header">
+                <h2>磁盘扫描</h2>
+                <p class="page-desc">选择路径并开始深度扫描</p>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="scan-config">
+                        <div class="form-group">
+                            <label>选择扫描路径：</label>
+                            <div class="path-selector" id="pathSelector">
+                                <div class="stat-loader"></div>
+                            </div>
+                        </div>
+                        <div class="scan-actions">
+                            <button class="btn btn-primary" id="btnStartScan" onclick="startScan()">
+                                ▶ 开始扫描
+                            </button>
+                            <button class="btn btn-danger" id="btnStopScan" onclick="stopScan()" style="display:none;">
+                                ⏹ 停止扫描
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scan Progress -->
+            <div class="card" id="scanProgressCard" style="display:none;">
+                <div class="card-header">
+                    <h3>扫描进度</h3>
+                </div>
+                <div class="card-body">
+                    <div class="progress-container">
+                        <div class="progress-bar" id="scanProgressBar">
+                            <div class="progress-fill" id="scanProgressFill"></div>
+                        </div>
+                        <div class="progress-info">
+                            <span id="scanProgressText">准备中...</span>
+                        </div>
+                    </div>
+                    <div class="scan-stats">
+                        <div class="stat-item">
+                            <span class="stat-label">已扫描文件</span>
+                            <span class="stat-value" id="scanFilesCount">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">已扫描目录</span>
+                            <span class="stat-value" id="scanDirsCount">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">发现大小</span>
+                            <span class="stat-value" id="scanTotalSize">0 B</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">耗时</span>
+                            <span class="stat-value" id="scanElapsed">0s</span>
+                        </div>
+                    </div>
+                    <div class="current-file" id="currentFile">-</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results Page -->
+        <section class="page" id="page-results">
+            <div class="page-header">
+                <h2>扫描结果</h2>
+                <p class="page-desc">发现的可清理文件和分类统计</p>
+            </div>
+
+            <div class="no-data" id="resultsNoData">
+                <div class="no-data-icon">📭</div>
+                <p>暂无扫描数据，请先运行扫描</p>
+            </div>
+
+            <div id="resultsContent" style="display:none;">
+                <!-- Summary Cards -->
+                <div class="stat-grid" id="resultsSummary">
+                    <div class="stat-card">
+                        <div class="stat-icon stat-icon-blue">📄</div>
+                        <div class="stat-details">
+                            <span class="stat-number" id="resultTotalFiles">0</span>
+                            <span class="stat-label">总文件数</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon stat-icon-green">🗑️</div>
+                        <div class="stat-details">
+                            <span class="stat-number" id="resultJunkFiles">0</span>
+                            <span class="stat-label">垃圾文件</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon stat-icon-yellow">📏</div>
+                        <div class="stat-details">
+                            <span class="stat-number" id="resultTotalSize">0 B</span>
+                            <span class="stat-label">总大小</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon stat-icon-red">💾</div>
+                        <div class="stat-details">
+                            <span class="stat-number" id="resultJunkSize">0 B</span>
+                            <span class="stat-label">可清理空间</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Category Breakdown -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3>文件分类统计</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                        <div class="category-list" id="categoryList"></div>
+                    </div>
+                </div>
+
+                <!-- Junk Files Table -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3>可清理文件详情</h3>
+                        <div class="card-actions">
+                            <button class="btn btn-sm btn-danger" onclick="cleanAllJunk()">
+                                🗑️ 清理全部
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-wrapper">
+                            <table class="data-table" id="junkTable">
+                                <thead>
+                                    <tr>
+                                        <th>路径</th>
+                                        <th>分类</th>
+                                        <th>大小</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="junkTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Large Files Page -->
+        <section class="page" id="page-large-files">
+            <div class="page-header">
+                <h2>大文件分析</h2>
+                <p class="page-desc">找出占用磁盘空间的大文件</p>
+            </div>
+
+            <div class="no-data" id="largeNoData">
+                <div class="no-data-icon">📭</div>
+                <p>暂无扫描数据</p>
+            </div>
+
+            <div id="largeContent" style="display:none;">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>大文件列表</h3>
+                        <div class="card-actions">
+                            <select id="largeMinSize" class="form-select">
+                                <option value="50">≥ 50 MB</option>
+                                <option value="100" selected>≥ 100 MB</option>
+                                <option value="500">≥ 500 MB</option>
+                                <option value="1024">≥ 1 GB</option>
+                            </select>
+                            <button class="btn btn-sm btn-primary" onclick="loadLargeFiles()">
+                                🔍 查找
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-wrapper">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>#</th>
+                                        <th>路径</th>
+                                        <th>大小</th>
+                                        <th>分类</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="largeTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Duplicates Page -->
+        <section class="page" id="page-duplicates">
+            <div class="page-header">
+                <h2>重复文件</h2>
+                <p class="page-desc">查找并清理重复文件以释放空间</p>
+            </div>
+
+            <div class="no-data" id="dupNoData">
+                <div class="no-data-icon">📭</div>
+                <p>暂无扫描数据</p>
+            </div>
+
+            <div id="dupContent" style="display:none;">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>重复文件扫描</h3>
+                        <div class="card-actions">
+                            <button class="btn btn-primary" onclick="startDuplicateScan()">
+                                🔍 开始查找重复文件
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="progress-container" id="dupProgress" style="display:none;">
+                            <div class="progress-bar">
+                                <div class="progress-fill progress-fill-indeterminate"></div>
+                            </div>
+                            <div class="progress-info">
+                                <span>正在分析重复文件，这可能需要一些时间...</span>
+                            </div>
+                        </div>
+                        <div id="dupResults"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Visualization Page -->
+        <section class="page" id="page-visualization">
+            <div class="page-header">
+                <h2>磁盘可视化</h2>
+                <p class="page-desc">以图形方式查看磁盘使用情况</p>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>选择要可视化的路径</h3>
+                    <div class="card-actions">
+                        <select id="vizPath" class="form-select"></select>
+                        <select id="vizDepth" class="form-select">
+                            <option value="1">深度 1</option>
+                            <option value="2" selected>深度 2</option>
+                            <option value="3">深度 3</option>
+                            <option value="4">深度 4</option>
+                        </select>
+                        <button class="btn btn-sm btn-primary" onclick="loadVisualization()">
+                            🗺️ 生成可视化
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="vizLoader" class="stat-loader" style="display:none;"></div>
+                    <div id="vizContainer">
+                        <div class="no-data">
+                            <div class="no-data-icon">🗺️</div>
+                            <p>选择一个路径并点击"生成可视化"</p>
+                        </div>
+                    </div>
+                    <div class="chart-container" style="height:400px;margin-top:20px;">
+                        <canvas id="vizChart"></canvas>
+                    </div>
+                    <div class="chart-container" style="height:300px;margin-top:20px;">
+                        <canvas id="vizPieChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Toast notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Delete progress modal -->
+    <div class="progress-modal-overlay" id="deleteProgressOverlay" style="display:none">
+        <div class="progress-modal">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <h3 id="deleteProgressTitle" style="margin:0">正在删除文件...</h3>
+                <button id="deleteProgressCancel" style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--text-secondary);padding:4px 8px;" title="取消">✕</button>
+            </div>
+            <div class="progress-bar-wrap">
+                <div class="progress-bar-fill" id="deleteProgressBar" style="width:0%"></div>
+            </div>
+            <p class="progress-stats" id="deleteProgressStats">0 / 0 个文件</p>
+            <p class="progress-size" id="deleteProgressSize">已释放: 0 B</p>
+            <p class="progress-current" id="deleteProgressCurrent" style="font-size:12px;color:var(--text-muted);margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></p>
+        </div>
+    </div>
+
+    <!-- Safety confirm modal -->
+    <div class="progress-modal-overlay" id="safetyConfirmOverlay" style="display:none">
+        <div class="progress-modal safety-modal">
+            <h3 id="safetyTitle">确认删除</h3>
+            <div class="safety-summary" id="safetySummary"></div>
+            <div class="safety-file-list" id="safetyFileList"></div>
+            <div class="safety-actions">
+                <button class="btn btn-danger" id="safetyConfirmBtn">确认删除</button>
+                <button class="btn btn-secondary" id="safetyCancelBtn">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
